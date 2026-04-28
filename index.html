@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Hayvanlar Çin Daması - A1/A2</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: rgba(255, 255, 255, 0.92);
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #dbe3ef;
+      --cell-a: #f1f5f9;
+      --cell-b: #e2e8f0;
+      --red: #ef4444;
+      --red-dark: #b91c1c;
+      --red-soft: #fee2e2;
+      --blue: #3b82f6;
+      --blue-dark: #1d4ed8;
+      --blue-soft: #dbeafe;
+      --good: #16a34a;
+      --bad: #dc2626;
+      --focus: #f59e0b;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.12);
+      --radius: 22px;
+      --board-size: min(92vw, 74vh, 690px);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(59, 130, 246, 0.14), transparent 32%),
+        radial-gradient(circle at 90% 5%, rgba(239, 68, 68, 0.14), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    button, .cell, .piece {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .app {
+      width: min(1180px, 100%);
+      display: grid;
+      grid-template-columns: minmax(300px, var(--board-size)) minmax(280px, 1fr);
+      gap: clamp(14px, 2vw, 24px);
+      align-items: start;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      padding: 10px 4px 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2.6vw, 2.2rem);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: clamp(0.86rem, 1.6vw, 1rem);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 15px;
+      background: #0f172a;
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn.secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible { outline: 4px solid rgba(245, 158, 11, 0.35); outline-offset: 2px; }
+
+    .board-panel, .side-panel {
+      background: var(--panel);
+      border: 1px solid rgba(219, 227, 239, 0.82);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .board-panel {
+      padding: clamp(10px, 2vw, 18px);
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      max-width: var(--board-size);
+      margin: 0 auto;
+    }
+
+    .board {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid #cbd5e1;
+      background: #cbd5e1;
+      user-select: none;
+    }
+
+    .cell {
+      position: relative;
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      display: grid;
+      place-items: center;
+      background: var(--cell-a);
+      cursor: pointer;
+      min-width: 0;
+      min-height: 0;
+      aspect-ratio: 1 / 1; /* Karelerin eşit olması için */
+      transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cell.dark { background: var(--cell-b); }
+    .cell.red-home { background: linear-gradient(135deg, var(--red-soft), #fff 80%); }
+    .cell.blue-home { background: linear-gradient(135deg, var(--blue-soft), #fff 80%); }
+    .cell.target-red { box-shadow: inset 0 0 0 3px rgba(239, 68, 68, 0.28); }
+    .cell.target-blue { box-shadow: inset 0 0 0 3px rgba(59, 130, 246, 0.28); }
+    .cell.available { background: #fef3c7; box-shadow: inset 0 0 0 3px rgba(245, 158, 11, 0.62); }
+    .cell.selected { background: #fde68a; box-shadow: inset 0 0 0 4px rgba(245, 158, 11, 0.9); }
+    .cell:focus-visible { outline: 4px solid rgba(245, 158, 11, 0.5); z-index: 5; }
+
+    .piece {
+      width: clamp(22px, 68%, 58px);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: clamp(0.7rem, 2.4vw, 1.08rem);
+      font-weight: 900;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      box-shadow: inset 0 -8px 14px rgba(0, 0, 0, 0.16), 0 8px 16px rgba(15, 23, 42, 0.22);
+      border: 2px solid rgba(255, 255, 255, 0.74);
+      animation: pop 0.18s ease;
+      pointer-events: none;
+    }
+
+    .piece.red { background: radial-gradient(circle at 35% 25%, #fecaca, var(--red) 42%, var(--red-dark)); }
+    .piece.blue { background: radial-gradient(circle at 35% 25%, #bfdbfe, var(--blue) 42%, var(--blue-dark)); }
+
+    @keyframes pop {
+      from { transform: scale(0.84); opacity: 0.8; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .side-panel {
+      padding: clamp(14px, 2vw, 20px);
+      display: grid;
+      gap: 14px;
+    }
+
+    .status-card {
+      display: grid;
+      gap: 10px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+    }
+
+    .turn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.1rem;
+      font-weight: 900;
+    }
+
+    .dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 5px rgba(15, 23, 42, 0.07);
+    }
+
+    .dot.red { background: var(--red); }
+    .dot.blue { background: var(--blue); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      padding: 12px;
+      border-radius: 16px;
+      background: #f8fafc;
+      border: 1px solid var(--line);
+    }
+
+    .stat b {
+      display: block;
+      font-size: 1.45rem;
+      letter-spacing: -0.04em;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .message {
+      min-height: 48px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.38;
+    }
+
+    .legend strong { color: var(--text); }
+
+    .question-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+    }
+
+    .question-backdrop.show { display: flex; }
+
+    .modal {
+      width: min(560px, 100%);
+      border-radius: 24px;
+      background: #fff;
+      padding: clamp(18px, 4vw, 26px);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.26);
+      animation: slideUp 0.18s ease;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal small {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .question {
+      margin: 0 0 14px;
+      font-size: clamp(1.05rem, 3vw, 1.45rem);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    .answers {
+      display: grid;
+      gap: 10px;
+    }
+
+    .answer {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 15px;
+      background: #f8fafc;
+      text-align: left;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .answer:hover, .answer:focus-visible { background: #eef2ff; border-color: #c7d2fe; outline: none; }
+    .answer:active { transform: scale(0.99); }
+    .answer.correct { background: #dcfce7; border-color: #86efac; }
+    .answer.wrong { background: #fee2e2; border-color: #fca5a5; }
+
+    .winner {
+      display: none;
+      padding: 15px;
+      border-radius: 18px;
+      background: #ecfdf5;
+      border: 1px solid #bbf7d0;
+      color: #14532d;
+      font-weight: 900;
+      line-height: 1.35;
+    }
+
+    .winner.show { display: block; }
+
+    @media (max-width: 860px) {
+      body { padding: 10px; }
+      .app { grid-template-columns: 1fr; }
+      header { align-items: flex-start; flex-direction: column; }
+      .toolbar { justify-content: flex-start; }
+      .side-panel { order: 3; }
+      .board-panel { order: 2; }
+      :root { --board-size: min(96vw, 72vh); }
+    }
+
+    @media (max-width: 430px) {
+      .stats { grid-template-columns: 1fr; }
+      .btn { padding: 10px 13px; }
+      .piece { border-width: 1px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Hayvanlar Çin Daması oyunu">
+    <header>
+      <div>
+        <h1>Hayvanlar Çin Daması</h1>
+        <p class="subtitle">A1-A2 İngilizce: hayvanlar, yaşam alanları ve vücut bölümleri.</p>
+      </div>
+      <div class="toolbar" aria-label="Oyun araçları">
+        <button id="newGameBtn" class="btn">Yeni Oyun</button>
+        <button id="helpBtn" class="btn secondary">Nasıl Oynanır?</button>
+      </div>
+    </header>
+
+    <section class="board-panel" aria-label="64 karelik oyun tahtası">
+      <div class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="8'e 8 dama tahtası"></div>
+      </div>
+    </section>
+
+    <aside class="side-panel" aria-label="Oyun bilgileri">
+      <div class="status-card">
+        <div id="turnLabel" class="turn"><span class="dot red"></span><span>Kırmızı takımın sırası</span></div>
+        <div class="stats">
+          <div class="stat"><b id="redScore">0/9</b><span>Kırmızı hedefte</span></div>
+          <div class="stat"><b id="blueScore">0/9</b><span>Mavi hedefte</span></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="moveCount">0</b><span>Toplam hamle</span></div>
+          <div class="stat"><b id="questionCount">0</b><span>Sorulan soru</span></div>
+        </div>
+      </div>
+
+      <div id="message" class="message">Başlamak için sıradaki takımın bir taşını seçin. Sonra bitişik bir kareye tıklayın.</div>
+      <div id="winner" class="winner"></div>
+
+      <div class="status-card legend">
+        <div><strong>Amaç:</strong> Kırmızı taşları mavi bölgeye, mavi taşları kırmızı bölgeye taşıyın.</div>
+        <div><strong>Hareket:</strong> Yatay, dikey veya çapraz bitişik boş kareye gidilebilir.</div>
+        <div><strong>Soru kuralı:</strong> Kareye ilerlemek için soruyu doğru cevaplayın. Yanlış cevapta taş yerinde kalır ve sıra değişir.</div>
+        <div><strong>Klavye:</strong> Ok tuşlarıyla kare seçin, Enter/Boşluk ile seçimi onaylayın.</div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="questionBackdrop" class="question-backdrop" role="dialog" aria-modal="true" aria-labelledby="questionText">
+    <div class="modal">
+      <small id="questionMeta">Soru</small>
+      <h2 id="questionText" class="question"></h2>
+      <div id="answers" class="answers"></div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    /**
+     * Hayvanlar Çin Daması
+     * Tek dosyalık, responsive, dokunmatik/fare/klavye uyumlu eğitsel oyun.
+     * Tahta: 8x8 = 64 kare. Her takımda 9 taş bulunur.
+     */
+
+    const BOARD_SIZE = 8;
+    const TEAM_NAMES = { red: "Kırmızı", blue: "Mavi" };
+    const TEAM_ICONS = { red: "K", blue: "M" };
+
+    // Başlangıç ve hedef bölgeleri 3x3 çapraz köşelerdir.
+    const RED_HOME = makeZone(0, 0);
+    const BLUE_HOME = makeZone(5, 5);
+    const RED_TARGET = BLUE_HOME;
+    const BLUE_TARGET = RED_HOME;
+
+    const questionPool = [
+      { q: "A cat lives mostly in a ____.", a: ["house", "sea", "tree", "desert"], c: 0 },
+      { q: "Which animal can fly?", a: ["bird", "cow", "fish", "dog"], c: 0 },
+      { q: "A fish lives in the ____.", a: ["water", "sky", "forest", "farm"], c: 0 },
+      { q: "Which animal says 'moo'?", a: ["cow", "cat", "duck", "lion"], c: 0 },
+      { q: "A lion lives in the ____.", a: ["savanna", "kitchen", "school", "bathroom"], c: 0 },
+      { q: "Which animal has a long trunk?", a: ["elephant", "rabbit", "frog", "hen"], c: 0 },
+      { q: "Birds have two ____.", a: ["wings", "fins", "horns", "paws"], c: 0 },
+      { q: "A rabbit has long ____.", a: ["ears", "fins", "wings", "scales"], c: 0 },
+      { q: "A snake has no ____.", a: ["legs", "eyes", "mouth", "tail"], c: 0 },
+      { q: "Which animal lives on a farm?", a: ["sheep", "shark", "whale", "dolphin"], c: 0 },
+      { q: "A bear can live in a ____.", a: ["forest", "desk", "plate", "bag"], c: 0 },
+      { q: "Which animal is very small?", a: ["ant", "elephant", "giraffe", "horse"], c: 0 },
+      { q: "A giraffe has a long ____.", a: ["neck", "fin", "beak", "wing"], c: 0 },
+      { q: "Ducks can swim in a ____.", a: ["pond", "roof", "bed", "road"], c: 0 },
+      { q: "A shark lives in the ____.", a: ["ocean", "farm", "garden", "cage"], c: 0 },
+      { q: "Which animal has stripes?", a: ["zebra", "pig", "goat", "mouse"], c: 0 },
+      { q: "A horse has four ____.", a: ["legs", "wings", "fins", "beaks"], c: 0 },
+      { q: "A dog has a ____.", a: ["tail", "wing", "fin", "shell"], c: 0 },
+      { q: "A turtle has a hard ____.", a: ["shell", "beak", "mane", "horn"], c: 0 },
+      { q: "Which animal gives milk?", a: ["cow", "snake", "fish", "eagle"], c: 0 },
+      { q: "A bee lives in a ____.", a: ["hive", "sea", "cave", "school"], c: 0 },
+      { q: "Which animal can jump?", a: ["frog", "whale", "snail", "shark"], c: 0 },
+      { q: "A camel can live in the ____.", a: ["desert", "ocean", "ice", "river"], c: 0 },
+      { q: "A penguin lives in a cold ____.", a: ["place", "jungle", "farm", "house"], c: 0 },
+      { q: "Which animal has a beak?", a: ["bird", "cat", "cow", "dog"], c: 0 },
+      { q: "A monkey can live in the ____.", a: ["jungle", "garage", "ocean", "desert"], c: 0 },
+      { q: "Fish have ____ to swim.", a: ["fins", "arms", "wings", "horns"], c: 0 },
+      { q: "Which animal is a pet?", a: ["cat", "lion", "shark", "zebra"], c: 0 },
+      { q: "A sheep has soft ____.", a: ["wool", "scales", "feathers", "shell"], c: 0 },
+      { q: "Which animal has feathers?", a: ["chicken", "horse", "frog", "turtle"], c: 0 },
+      { q: "A whale lives in the ____.", a: ["sea", "tree", "cage", "field"], c: 0 },
+      { q: "Which animal has horns?", a: ["goat", "fish", "duck", "bee"], c: 0 },
+      { q: "A fox can live in a ____.", a: ["forest", "cup", "bus", "bedroom"], c: 0 },
+      { q: "A parrot can ____.", a: ["fly", "drive", "write", "cook"], c: 0 },
+      { q: "Which animal is big?", a: ["elephant", "ant", "bee", "mouse"], c: 0 },
+      { q: "A crab has two ____.", a: ["claws", "wings", "beaks", "horns"], c: 0 }
+    ];
+
+    const boardEl = document.getElementById("board");
+    const turnLabel = document.getElementById("turnLabel");
+    const redScoreEl = document.getElementById("redScore");
+    const blueScoreEl = document.getElementById("blueScore");
+    const moveCountEl = document.getElementById("moveCount");
+    const questionCountEl = document.getElementById("questionCount");
+    const messageEl = document.getElementById("message");
+    const winnerEl = document.getElementById("winner");
+    const backdrop = document.getElementById("questionBackdrop");
+    const questionText = document.getElementById("questionText");
+    const questionMeta = document.getElementById("questionMeta");
+    const answersEl = document.getElementById("answers");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const helpBtn = document.getElementById("helpBtn");
+
+    let state;
+
+    function makeZone(startRow, startCol) {
+      const cells = [];
+      for (let r = startRow; r < startRow + 3; r++) {
+        for (let c = startCol; c < startCol + 3; c++) cells.push(key(r, c));
+      }
+      return cells;
+    }
+
+    function key(row, col) { return `${row}-${col}`; }
+    function parseKey(cellKey) { return cellKey.split("-").map(Number); }
+    function isInBoard(row, col) { return row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE; }
+    function includesCell(zone, cellKey) { return zone.includes(cellKey); }
+
+    function startGame() {
+      state = {
+        pieces: [],
+        currentTeam: "red",
+        selectedId: null,
+        moveCount: 0,
+        usedQuestions: [],
+        pendingMove: null,
+        gameOver: false,
+        keyboardCell: key(0, 0)
+      };
+
+      RED_HOME.forEach((cell, i) => state.pieces.push({ id: `R${i + 1}`, team: "red", cell }));
+      BLUE_HOME.forEach((cell, i) => state.pieces.push({ id: `B${i + 1}`, team: "blue", cell }));
+
+      winnerEl.classList.remove("show");
+      winnerEl.textContent = "";
+      setMessage("Kırmızı takım başlar. Bir kırmızı taş seçin.");
+      render();
+    }
+
+    function render() {
+      const available = getAvailableCells();
+      const selectedPiece = getSelectedPiece();
+      boardEl.innerHTML = "";
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const cellKey = key(r, c);
+          const cell = document.createElement("button");
+          cell.className = "cell";
+          cell.type = "button";
+          cell.dataset.cell = cellKey;
+          cell.setAttribute("role", "gridcell");
+          cell.setAttribute("aria-label", cellLabel(cellKey));
+          cell.tabIndex = cellKey === state.keyboardCell ? 0 : -1;
+
+          if ((r + c) % 2) cell.classList.add("dark");
+          if (includesCell(RED_HOME, cellKey)) cell.classList.add("red-home", "target-blue");
+          if (includesCell(BLUE_HOME, cellKey)) cell.classList.add("blue-home", "target-red");
+          if (selectedPiece && selectedPiece.cell === cellKey) cell.classList.add("selected");
+          if (available.includes(cellKey)) cell.classList.add("available");
+
+          const piece = getPieceAt(cellKey);
+          if (piece) {
+            const pieceEl = document.createElement("div");
+            pieceEl.className = `piece ${piece.team}`;
+            pieceEl.textContent = TEAM_ICONS[piece.team];
+            pieceEl.setAttribute("aria-hidden", "true");
+            cell.appendChild(pieceEl);
+          }
+
+          cell.addEventListener("click", () => handleCellAction(cellKey));
+          boardEl.appendChild(cell);
+        }
+      }
+
+      updateStatus();
+    }
+
+    function cellLabel(cellKey) {
+      const [r, c] = parseKey(cellKey);
+      const piece = getPieceAt(cellKey);
+      const pos = `${r + 1}. satır, ${c + 1}. sütun`;
+      return piece ? `${pos}, ${TEAM_NAMES[piece.team]} taşı` : `${pos}, boş kare`;
+    }
+
+    function updateStatus() {
+      const dotClass = state.currentTeam === "red" ? "red" : "blue";
+      turnLabel.innerHTML = `<span class="dot ${dotClass}"></span><span>${TEAM_NAMES[state.currentTeam]} takımın sırası</span>`;
+      redScoreEl.textContent = `${countInTarget("red")}/9`;
+      blueScoreEl.textContent = `${countInTarget("blue")}/9`;
+      moveCountEl.textContent = state.moveCount;
+      questionCountEl.textContent = state.usedQuestions.length;
+    }
+
+    function getPieceAt(cellKey) {
+      return state.pieces.find(piece => piece.cell === cellKey);
+    }
+
+    function getSelectedPiece() {
+      return state.pieces.find(piece => piece.id === state.selectedId) || null;
+    }
+
+    function getAvailableCells() {
+      const piece = getSelectedPiece();
+      if (!piece || state.gameOver) return [];
+      const [row, col] = parseKey(piece.cell);
+      const cells = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = row + dr;
+          const nc = col + dc;
+          const next = key(nr, nc);
+          if (isInBoard(nr, nc) && !getPieceAt(next)) cells.push(next);
+        }
+      }
+      return cells;
+    }
+
+    function handleCellAction(cellKey) {
+      if (state.gameOver || state.pendingMove) return;
+      state.keyboardCell = cellKey;
+      const clickedPiece = getPieceAt(cellKey);
+
+      if (clickedPiece) {
+        if (clickedPiece.team !== state.currentTeam) {
+          setMessage(`Sıra ${TEAM_NAMES[state.currentTeam]} takımında. Kendi taşınızı seçin.`);
+          pulseMessage(false);
+          render();
+          focusCell(cellKey);
+          return;
+        }
+        state.selectedId = clickedPiece.id;
+        setMessage(`${TEAM_NAMES[state.currentTeam]} taşı seçildi. Sarı karelerden birine ilerleyin.`);
+        render();
+        focusCell(cellKey);
+        return;
+      }
+
+      const selectedPiece = getSelectedPiece();
+      if (!selectedPiece) {
+        setMessage("Önce sıradaki takımdan bir taş seçin.");
+        pulseMessage(false);
+        render();
+        focusCell(cellKey);
+        return;
+      }
+
+      if (!getAvailableCells().includes(cellKey)) {
+        setMessage("Bu kareye gidilemez. Sadece bitişik ve boş karelere hareket edebilirsiniz.");
+        pulseMessage(false);
+        render();
+        focusCell(cellKey);
+        return;
+      }
+
+      state.pendingMove = { pieceId: selectedPiece.id, to: cellKey };
+      askQuestion();
+    }
+
+    function askQuestion() {
+      const question = nextQuestion();
+      questionText.textContent = question.q;
+      questionMeta.textContent = `${TEAM_NAMES[state.currentTeam]} hamlesi için soru`;
+      answersEl.innerHTML = "";
+
+      const shuffled = shuffle(question.a.map((text, index) => ({ text, originalIndex: index })));
+      shuffled.forEach((option, index) => {
+        const btn = document.createElement("button");
+        btn.className = "answer";
+        btn.type = "button";
+        btn.textContent = `${String.fromCharCode(65 + index)}) ${option.text}`;
+        btn.addEventListener("click", () => answerQuestion(btn, option.originalIndex === question.c));
+        answersEl.appendChild(btn);
+      });
+
+      backdrop.classList.add("show");
+      requestAnimationFrame(() => answersEl.querySelector("button")?.focus());
+    }
+
+    function nextQuestion() {
+      if (state.usedQuestions.length >= questionPool.length) state.usedQuestions = [];
+      const remaining = questionPool.map((_, i) => i).filter(i => !state.usedQuestions.includes(i));
+      const pickedIndex = remaining[Math.floor(Math.random() * remaining.length)];
+      state.usedQuestions.push(pickedIndex);
+      return questionPool[pickedIndex];
+    }
+
+    function answerQuestion(button, isCorrect) {
+      const allButtons = [...answersEl.querySelectorAll("button")];
+      allButtons.forEach(btn => btn.disabled = true);
+      button.classList.add(isCorrect ? "correct" : "wrong");
+
+      window.setTimeout(() => {
+        backdrop.classList.remove("show");
+        if (isCorrect) completeMove();
+        else failMove();
+      }, 560);
+    }
+
+    function completeMove() {
+      const move = state.pendingMove;
+      const piece = state.pieces.find(p => p.id === move.pieceId);
+      piece.cell = move.to;
+      state.moveCount++;
+      state.pendingMove = null;
+      state.selectedId = null;
+      setMessage("Doğru cevap! Taş ilerledi.");
+      pulseMessage(true);
+
+      const winner = getWinner();
+      if (winner) {
+        state.gameOver = true;
+        winnerEl.textContent = `🎉 ${TEAM_NAMES[winner]} takım kazandı! Tüm taşlar karşı bölgeye ulaştı.`;
+        winnerEl.classList.add("show");
+        setMessage("Oyun bitti. Yeni oyun başlatabilirsiniz.");
+      } else {
+        switchTurn();
+      }
+      render();
+    }
+
+    function failMove() {
+      state.pendingMove = null;
+      state.selectedId = null;
+      setMessage("Yanlış cevap. Taş hareket etmedi ve sıra diğer takıma geçti.");
+      pulseMessage(false);
+      switchTurn();
+      render();
+    }
+
+    function switchTurn() {
+      state.currentTeam = state.currentTeam === "red" ? "blue" : "red";
+    }
+
+    function countInTarget(team) {
+      const target = team === "red" ? RED_TARGET : BLUE_TARGET;
+      return state.pieces.filter(piece => piece.team === team && includesCell(target, piece.cell)).length;
+    }
+
+    function getWinner() {
+      if (countInTarget("red") === 9) return "red";
+      if (countInTarget("blue") === 9) return "blue";
+      return null;
+    }
+
+    function setMessage(text) {
+      messageEl.textContent = text;
+    }
+
+    function pulseMessage(success) {
+      messageEl.style.background = success ? "#dcfce7" : "#fee2e2";
+      messageEl.style.color = success ? "#14532d" : "#7f1d1d";
+      window.setTimeout(() => {
+        messageEl.style.background = "#f1f5f9";
+        messageEl.style.color = "#334155";
+      }, 900);
+    }
+
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function focusCell(cellKey) {
+      requestAnimationFrame(() => {
+        const cell = boardEl.querySelector(`[data-cell="${cellKey}"]`);
+        cell?.focus({ preventScroll: true });
+      });
+    }
+
+    function moveKeyboardSelection(deltaRow, deltaCol) {
+      const [row, col] = parseKey(state.keyboardCell);
+      const nr = Math.max(0, Math.min(BOARD_SIZE - 1, row + deltaRow));
+      const nc = Math.max(0, Math.min(BOARD_SIZE - 1, col + deltaCol));
+      state.keyboardCell = key(nr, nc);
+      render();
+      focusCell(state.keyboardCell);
+    }
+
+    boardEl.addEventListener("keydown", event => {
+      if (backdrop.classList.contains("show")) return;
+      const keys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", " "];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+
+      if (event.key === "ArrowUp") moveKeyboardSelection(-1, 0);
+      if (event.key === "ArrowDown") moveKeyboardSelection(1, 0);
+      if (event.key === "ArrowLeft") moveKeyboardSelection(0, -1);
+      if (event.key === "ArrowRight") moveKeyboardSelection(0, 1);
+      if (event.key === "Enter" || event.key === " ") handleCellAction(state.keyboardCell);
+    });
+
+    newGameBtn.addEventListener("click", startGame);
+
+    helpBtn.addEventListener("click", () => {
+      alert(
+        "Nasıl oynanır?\n\n" +
+        "1) Kırmızı takım sol üstten, mavi takım sağ alttan başlar.\n" +
+        "2) Sıradaki oyuncu kendi taşını seçer.\n" +
+        "3) Taş yalnızca bitişik boş kareye gidebilir.\n" +
+        "4) Hareket için İngilizce A1-A2 sorusunu doğru cevaplamak gerekir.\n" +
+        "5) İlk olarak tüm 9 taşını karşı 3x3 bölgeye taşıyan takım kazanır."
+      );
+    });
+
+    // Modal açıkken Escape yanlış/iptal sayılmaz; sınıf ortamında yanlışlıkla kapatmayı önler.
+    document.addEventListener("keydown", event => {
+      if (!backdrop.classList.contains("show")) return;
+      if (/^[1-4]$/.test(event.key)) {
+        const index = Number(event.key) - 1;
+        answersEl.querySelectorAll("button")[index]?.click();
+      }
+    });
+
+    startGame();
+  </script>
+</body>
+</html>
